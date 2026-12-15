@@ -1,0 +1,34 @@
+# Rebuilds patrons.txt from Discord every 20 minutes (and on demand from the Actions tab).
+name: update supporters
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: update-supporters
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild the list
+        shell: pwsh
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: ./update.ps1
+      - name: Keep the schedule alive (GitHub stops schedules after 60 quiet days)
+        shell: pwsh
+        run: |
+          $f = 'last-check.txt'
+          $old = if (Test-Path $f) { [datetime]::Parse((Get-Content $f -Raw).Trim()) } else { [datetime]::MinValue }
+          if (((Get-Date).ToUniversalTime() - $old).TotalDays -gt 25) { (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') | Set-Content $f -NoNewline }
+      - name: Save the changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patrons.txt last-check.txt
+          if git diff --cached --quiet; then echo "nothing to save"; else git commit -m "update supporters" && git push; fi
