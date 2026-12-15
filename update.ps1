@@ -89,7 +89,7 @@ function Clean([string]$s) {
 
 $nameOf = @{}
 foreach ($msg in ($messages | Sort-Object { [decimal]$_.id } -Descending)) {   # newest first
-    if ($msg.author.bot) { continue }
+    if ($msg.author.bot -or $msg.pinned) { continue }   # bots and the pinned instructions are not names
     $id = [string]$msg.author.id
     if ($nameOf.ContainsKey($id)) { continue }
     $name = Clean $msg.content
